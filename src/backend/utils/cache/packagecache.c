@@ -187,6 +187,7 @@ PackageCacheDelete(PackageCacheKey *key)
 	 if (entry != NULL)
 	 {
 		 elog(DEBUG1, "PackCache Delete %u", entry->item->pkey);
+		 entry->item->intable = false;
 		 setPlanCacheInvalidForPackage(*key);
 		 return entry->item;
 	 }
@@ -246,6 +247,7 @@ ResetPackageCaches(void)
 	hash_seq_init(&status, PackageCache);
 	while ((entry = (PackageCacheEntry *) hash_seq_search(&status)) != NULL)
 	{
+		entry->item->intable = false;
 		pkglist = lappend(pkglist, entry->item);
 		/* Now we can remove the hash table entry */
 		hash_search(PackageCache, (void *) &entry->key, HASH_REMOVE, NULL);

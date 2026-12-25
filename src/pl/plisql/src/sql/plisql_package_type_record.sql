@@ -644,3 +644,44 @@ END test_rowtype_trailing_user;
 
 DROP PACKAGE test_rowtype_trailing_user;
 DROP PACKAGE test_rowtype_trailing_types;
+
+--
+-- Ensure releasing a package function's use_count operates on the exact
+-- PackageCacheItem acquired on entry, even if the package is evicted or
+-- reloaded during execution.
+--
+CREATE OR REPLACE PACKAGE pkg_evict_usecount AS
+    FUNCTION helper RETURN int;
+    FUNCTION run_evict RETURN int;
+    FUNCTION run_evict_and_reload RETURN int;
+END pkg_evict_usecount;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_evict_usecount AS
+    FUNCTION helper RETURN int IS
+    BEGIN
+        RETURN 41;
+    END;
+
+    FUNCTION run_evict RETURN int IS
+    BEGIN
+        EXECUTE 'GRANT EXECUTE ON PACKAGE pkg_evict_usecount TO PUBLIC';
+        RETURN 1;
+    END;
+
+    FUNCTION run_evict_and_reload RETURN int IS
+        v int;
+    BEGIN
+        EXECUTE 'GRANT EXECUTE ON PACKAGE pkg_evict_usecount TO PUBLIC';
+        EXECUTE 'SELECT pkg_evict_usecount.helper()' INTO v;
+        RETURN v + 1;
+    END;
+END pkg_evict_usecount;
+/
+
+SELECT pkg_evict_usecount.run_evict();
+SELECT pkg_evict_usecount.run_evict();
+SELECT pkg_evict_usecount.run_evict_and_reload();
+SELECT pkg_evict_usecount.helper();
+SELECT pkg_evict_usecount.helper();
+DROP PACKAGE pkg_evict_usecount;

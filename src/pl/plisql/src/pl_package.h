@@ -186,7 +186,9 @@ extern PkgEntry *plisql_parse_package_entry(const char *refname, int lineno,
 extern PLiSQL_type *plisql_parse_package_type(TypeName *typeName,
 														parse_pkgtype_flag flag,
 														bool missing_ok);
-extern PLiSQL_function *plisql_get_package_func(FunctionCallInfo fcinfo,  bool forValidator);
+extern PLiSQL_function *plisql_get_package_func(FunctionCallInfo fcinfo,
+												bool forValidator,
+												PackageCacheItem **pkg_item);
 extern void plisql_remove_function_relations(PLiSQL_function *func);
 extern void plisql_check_package_refcursor_var(int sqlvarno);
 extern int plisql_get_package_last_globaldno(int sqlstate_dno, int sqlerrm_dno);
@@ -223,7 +225,7 @@ extern bool plisql_subproc_should_change_return_type(FuncExpr *fexpr,
 							Oid *collationoid);
 
 extern bool is_row_record_datum(PLiSQL_datum *datum);
-extern void release_package_func_usecount(FunctionCallInfo fcinfo);
+extern void release_package_func_usecount(PackageCacheItem *item);
 extern bool plisql_package_reset_context(Oid pkg_oid);
 #endif
 

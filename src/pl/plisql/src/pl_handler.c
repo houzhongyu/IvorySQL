@@ -590,6 +590,7 @@ plisql_call_handler(PG_FUNCTION_ARGS)
 	int			rc;
 
 	char		function_from = plisql_function_from(fcinfo);
+	PackageCacheItem *pkg_item = NULL;
 	int			oraparam_top_level = -1;
 	int			oraparam_cur_level = -1;
 	volatile List *save_with_func_entries = NIL;
@@ -609,7 +610,7 @@ plisql_call_handler(PG_FUNCTION_ARGS)
 		func = plisql_get_subproc_func(fcinfo, false);
 	else if (function_from == FUNC_FROM_PACKAGE)
 	{
-		func = plisql_get_package_func(fcinfo, false);
+		func = plisql_get_package_func(fcinfo, false, &pkg_item);
 	}
 	else if (function_from == FUNC_FROM_WITH_CLAUSE)
 	{
@@ -698,7 +699,7 @@ plisql_call_handler(PG_FUNCTION_ARGS)
 
 		if (function_from == FUNC_FROM_PACKAGE)
 		{
-			release_package_func_usecount(fcinfo);
+			release_package_func_usecount(pkg_item);
 		}
 
 		/* Be sure to release the procedure resowner if any */

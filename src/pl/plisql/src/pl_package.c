@@ -546,7 +546,8 @@ plisql_free_package_function(PackageCacheItem *items)
 	{
 		PackageCacheItem *item = (PackageCacheItem *) lfirst(lc);
 
-		PackageCacheDelete(&item->pkey);
+		if (item->intable)
+			PackageCacheDelete(&item->pkey);
 		/*
 		 * set it to true, so that delete_function
 		 * doesn't free package memory
@@ -653,7 +654,8 @@ plisql_free_packagelist(List *pkglist)
 	{
 		PackageCacheItem *my_item = (PackageCacheItem *) lfirst(lc);
 
-		PackageCacheDelete(&my_item->pkey);
+		if (my_item->intable)
+			PackageCacheDelete(&my_item->pkey);
 		/* set to true, so that not reference free */
 		my_item->intable = true;
 	}
@@ -2458,7 +2460,9 @@ plisql_parse_package_type(TypeName *typeName,
  * we get func from a package
  */
 PLiSQL_function *
-plisql_get_package_func(FunctionCallInfo fcinfo, bool forValidator)
+plisql_get_package_func(FunctionCallInfo fcinfo,
+						bool forValidator,
+						PackageCacheItem **pkg_item)
 {
 	PLiSQL_function *pfunc;
 	PLiSQL_subproc_function *subprocfunc;
@@ -2595,6 +2599,8 @@ plisql_get_package_func(FunctionCallInfo fcinfo, bool forValidator)
 
 	/* record pfunc counts */
 	pfunc->use_count++;
+	if (pkg_item != NULL)
+		*pkg_item = pfunc->item;
 
 	return func;
 }
@@ -4034,25 +4040,16 @@ plisql_package_reset_context(Oid pkg_oid)
  * release package function use_count
  */
 void
-release_package_func_usecount(FunctionCallInfo fcinfo)
+release_package_func_usecount(PackageCacheItem *item)
 {
-	PackageCacheItem *item;
 	PLiSQL_package *psource;
-	FuncExpr *funcexpr;
 
-	funcexpr = (FuncExpr *) fcinfo->flinfo->fn_expr;
-
-	Assert(funcexpr->function_from == FUNC_FROM_PACKAGE);
-
-	if (!OidIsValid(funcexpr->pkgoid))
-		elog(ERROR, "invalid pkgoid");
-	item = PackageCacheLookup(&(funcexpr->pkgoid));
-	if (item == NULL)
-		elog(ERROR, "package %u cache is not found", funcexpr->pkgoid);
+	Assert(item != NULL);
 	psource = (PLiSQL_package *) item->source;
-
+	Assert(psource->source.use_count > 0);
 	psource->source.use_count--;
 
-	return;
+	if (!item->intable && psource->source.use_count == 0)
+		plisql_free_package_function(item);
 }
 
